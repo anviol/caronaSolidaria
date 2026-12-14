@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { PLACES } from "@/lib/places";
+import { PLACES, REGIONS } from "@/lib/places";
+import ThemeToggle from "./ThemeToggle";
 import { logout } from "@/app/actions";
 import { currentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/data";
@@ -18,6 +19,7 @@ export async function Nav() {
           {u.admin && <Link href="/admin">Admin</Link>}
           <form action={logout}><button type="submit">Sair</button></form>
         </>) : (<><Link href="/entrar">Entrar</Link><Link href="/cadastro">Cadastrar</Link></>)}
+        <ThemeToggle />
       </nav>
     </div></header>
   );
@@ -27,11 +29,14 @@ export function Flash({ erro, ok }: { erro?: string; ok?: string }) {
   return <>{erro && <div className="flash err" role="alert">{erro}</div>}{ok && <div className="flash ok">{ok}</div>}</>;
 }
 
+export function PlaceOptions() {
+  return <>{REGIONS.map((r) => <optgroup key={r} label={r}>{PLACES.filter((p) => p.region === r).map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}</optgroup>)}</>;
+}
 export function PlaceSelect({ name, defaultValue, label }: { name: string; defaultValue?: string; label: string }) {
   return (<><label htmlFor={name}>{label}</label>
     <select id={name} name={name} required defaultValue={defaultValue || ""}>
-      <option value="" disabled>Selecione…</option>
-      {PLACES.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}
+      <option value="" disabled>Selecione o bairro ou cidade…</option>
+      <PlaceOptions />
     </select></>);
 }
 

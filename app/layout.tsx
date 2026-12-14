@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Carona Fundep", description: "Carona
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
 export default function Root({ children }: { children: React.ReactNode }) {
-  return (<html lang="pt-BR"><body><Nav /><main className="wrap">{children}</main>
+  return (<html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}` }} /></head><body><Nav /><main className="wrap">{children}</main>
     <footer className="wrap mut">Carona Fundep · iniciativa colaborativa durante a greve de ônibus. Seus dados são usados só para organizar as caronas.</footer>
   </body></html>);
 }

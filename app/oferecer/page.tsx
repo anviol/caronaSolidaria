@@ -1,8 +1,7 @@
 import { createRide } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { todayBR } from "@/lib/data";
-import { PLACES } from "@/lib/places";
-import { DirectionSelect, Flash, PlaceSelect } from "@/components/ui";
+import { DirectionSelect, Flash, PlaceOptions, PlaceSelect } from "@/components/ui";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   await requireUser();
@@ -16,8 +15,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <div className="row"><div><label htmlFor="date">Data</label><input id="date" name="date" type="date" min={todayBR()} defaultValue={todayBR()} required /></div>
         <div><label htmlFor="time">Horário de saída</label><input id="time" name="time" type="time" required /></div></div>
       <PlaceSelect name="place" label="Ponto de partida (manhã) ou destino final (saída)" />
-      <label>Paradas no caminho (opcional)</label>
-      <div className="chips">{PLACES.map((p) => <label key={p.name}><input type="checkbox" name="stops" value={p.name} />{p.name}</label>)}</div>
+      <label>Paradas no caminho (opcional, na ordem em que você passa)</label>
+      <div className="row">{[1, 2, 3, 4].map((n) => <select key={n} name="stops" defaultValue="" aria-label={`Parada ${n}`}><option value="">Parada {n} — nenhuma</option><PlaceOptions /></select>)}</div>
       <div className="row"><div><label htmlFor="seats">Vagas</label><input id="seats" name="seats" type="number" min={1} max={8} defaultValue={3} required /></div>
         <div><label htmlFor="car">Carro (opcional)</label><input id="car" name="car" placeholder="Ex.: Onix prata" /></div></div>
       <label htmlFor="notes">Observações (opcional)</label><textarea id="notes" name="notes" placeholder="Ponto de encontro, pontualidade, etc." />
