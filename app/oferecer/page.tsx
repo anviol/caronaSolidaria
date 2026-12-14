@@ -1,0 +1,26 @@
+import { createRide } from "@/app/actions";
+import { requireUser } from "@/lib/auth";
+import { todayBR } from "@/lib/data";
+import { PLACES } from "@/lib/places";
+import { DirectionSelect, Flash, PlaceSelect } from "@/components/ui";
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  await requireUser();
+  const { erro } = await searchParams;
+  return (<div style={{ maxWidth: 560, margin: "0 auto" }}>
+    <h1>Oferecer carona</h1>
+    <p className="sub">Manhã: parte de um ponto e vai até a Fundep. Saída: sai da Fundep e vai até o destino final. Marque as paradas por onde você passa.</p>
+    <Flash erro={erro} />
+    <form action={createRide} className="card">
+      <DirectionSelect />
+      <div className="row"><div><label htmlFor="date">Data</label><input id="date" name="date" type="date" min={todayBR()} defaultValue={todayBR()} required /></div>
+        <div><label htmlFor="time">Horário de saída</label><input id="time" name="time" type="time" required /></div></div>
+      <PlaceSelect name="place" label="Ponto de partida (manhã) ou destino final (saída)" />
+      <label>Paradas no caminho (opcional)</label>
+      <div className="chips">{PLACES.map((p) => <label key={p.name}><input type="checkbox" name="stops" value={p.name} />{p.name}</label>)}</div>
+      <div className="row"><div><label htmlFor="seats">Vagas</label><input id="seats" name="seats" type="number" min={1} max={8} defaultValue={3} required /></div>
+        <div><label htmlFor="car">Carro (opcional)</label><input id="car" name="car" placeholder="Ex.: Onix prata" /></div></div>
+      <label htmlFor="notes">Observações (opcional)</label><textarea id="notes" name="notes" placeholder="Ponto de encontro, pontualidade, etc." />
+      <button className="btn block">Publicar carona</button>
+    </form></div>);
+}

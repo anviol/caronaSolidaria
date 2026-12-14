@@ -1,0 +1,20 @@
+export type Direction = "ida" | "volta"; // ida = casa -> Fundep (manhã) | volta = Fundep -> destino (saída)
+
+export interface User { id: string; name: string; email: string; phone: string; pass: string; admin: boolean; createdAt: string; }
+export interface Ride {
+  id: string; driverId: string; direction: Direction; date: string; time: string;
+  place: string;            // ida: ponto de partida | volta: destino final
+  stops: string[];          // paradas no caminho
+  seats: number; car: string; notes: string; status: "open" | "cancelled"; createdAt: string;
+}
+export interface Demand {
+  id: string; riderId: string; direction: Direction; date: string; time: string; flex: number;
+  place: string; notes: string; status: "open" | "matched" | "cancelled"; createdAt: string;
+}
+export interface Application {
+  id: string; rideId: string; demandId: string; riderId: string; driverId: string; place: string; message: string;
+  score: number; status: "pending" | "accepted" | "rejected" | "cancelled"; createdAt: string; updatedAt: string;
+}
+export interface LogEntry {
+  id: string; ts: string; actorId: string; actorName: string; action: string; entity: string; entityId: string; details: string; ip: string;
+}
