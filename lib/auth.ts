@@ -14,6 +14,7 @@ export function hashPassword(pw: string) {
   return `${salt}:${scryptSync(pw, salt, 64).toString("hex")}`;
 }
 export function checkPassword(pw: string, stored: string) {
+  if (!stored || !stored.includes(":")) return false; // conta criada via Microsoft não tem senha local
   const [salt, h] = stored.split(":");
   const a = Buffer.from(h, "hex"), b = scryptSync(pw, salt, 64);
   return a.length === b.length && timingSafeEqual(a, b);
@@ -44,6 +45,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
 export async function requireUser() {
   const u = await currentUser();
   if (!u) redirect("/entrar");
+  if (!u.phone) redirect("/completar"); // contato é necessário para combinar a carona
   return u;
 }
 export async function requireAdmin() {

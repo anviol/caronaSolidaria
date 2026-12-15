@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { checkPassword, endSession, hashPassword, requireUser, startSession } from "@/lib/auth";
+import { checkPassword, currentUser, endSession, hashPassword, requireUser, startSession } from "@/lib/auth";
 import { load, newId, save } from "@/lib/store";
 import { Application, Demand, Direction, Ride, User } from "@/lib/types";
 import { getApps, getDemands, getRides, getUsers, todayBR } from "@/lib/data";
@@ -44,8 +44,8 @@ export async function login(f: FormData) {
 }
 
 export async function logout() {
-  const u = await requireUser();
-  await log(u, "logout", "user", u.id);
+  const u = await currentUser();
+  if (u) await log(u, "logout", "user", u.id);
   await endSession();
   redirect("/entrar");
 }

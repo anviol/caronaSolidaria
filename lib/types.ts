@@ -1,6 +1,6 @@
 export type Direction = "ida" | "volta"; // ida = casa -> Fundep (manhã) | volta = Fundep -> destino (saída)
 
-export interface User { id: string; name: string; email: string; phone: string; pass: string; admin: boolean; createdAt: string; }
+export interface User { id: string; name: string; email: string; phone: string; pass: string; admin: boolean; createdAt: string; msSub?: string; consentAt?: string; }
 export interface Ride {
   id: string; driverId: string; direction: Direction; date: string; time: string;
   place: string;            // ida: ponto de partida | volta: destino final
