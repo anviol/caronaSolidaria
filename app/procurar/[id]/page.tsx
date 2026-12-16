@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { applyToRide, cancelDemand } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
-import { getApps, getRides, getUsers, userMap } from "@/lib/data";
+import { ensurePlaces, getApps, getRides, getUsers, userMap } from "@/lib/data";
 import { load } from "@/lib/store";
 import { rankRides, seatsLeft } from "@/lib/match";
 import { Demand } from "@/lib/types";
@@ -11,6 +11,7 @@ import { dirTag, Flash, Route, statusTag, when } from "@/components/ui";
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const u = await requireUser();
   const { id } = await params; const sp = await searchParams;
+  await ensurePlaces();
   const d = await load<Demand>("demands", id);
   if (!d || d.riderId !== u.id) notFound();
   const [rides, apps, users] = await Promise.all([getRides(), getApps(), getUsers()]);

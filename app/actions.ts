@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { checkPassword, currentUser, endSession, hashPassword, requireUser, startSession } from "@/lib/auth";
 import { load, newId, save } from "@/lib/store";
 import { Application, Demand, Direction, Ride, User } from "@/lib/types";
-import { getApps, getDemands, getRides, getUsers, todayBR } from "@/lib/data";
+import { CustomPlace, ensurePlaces, getApps, getDemands, getRides, getUsers, todayBR } from "@/lib/data";
 import { evaluate, seatsLeft } from "@/lib/match";
-import { PLACES, placeByName } from "@/lib/places";
+import { PLACES, COMMUNITY_REGION, placeByName } from "@/lib/places";
 import { log } from "@/lib/log";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
-const fail = (path: string, msg: string): never => redirect(`${path}?erro=${encodeURIComponent(msg)}`);
+const fail = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}erro=${encodeURIComponent(msg)}`);
 
 export async function register(f: FormData) {
   const name = s(f, "name"), email = s(f, "email").toLowerCase(), phone = s(f, "phone").replace(/[^\d+() -]/g, ""), pw = s(f, "password");
@@ -52,6 +52,7 @@ export async function logout() {
 
 export async function createRide(f: FormData) {
   const u = await requireUser();
+  await ensurePlaces();
   const direction = s(f, "direction") as Direction, date = s(f, "date"), time = s(f, "time"), place = s(f, "place");
   const stops = f.getAll("stops").map(String).filter((x) => x && x !== place && placeByName(x));
   const seats = Math.max(1, Math.min(8, Number(s(f, "seats")) || 1));
@@ -71,6 +72,7 @@ export async function createRide(f: FormData) {
 
 export async function createDemand(f: FormData) {
   const u = await requireUser();
+  await ensurePlaces();
   const direction = s(f, "direction") as Direction, date = s(f, "date"), time = s(f, "time"), place = s(f, "place");
   const flex = [15, 30, 45, 60, 90].includes(Number(s(f, "flex"))) ? Number(s(f, "flex")) : 30;
   if (!["ida", "volta"].includes(direction)) fail("/procurar", "Escolha o sentido.");
@@ -85,6 +87,7 @@ export async function createDemand(f: FormData) {
 
 export async function applyToRide(f: FormData) {
   const u = await requireUser();
+  await ensurePlaces();
   const rideId = s(f, "rideId"), demandId = s(f, "demandId");
   const [ride, demand] = await Promise.all([load<Ride>("rides", rideId), load<Demand>("demands", demandId)]);
   const back = `/procurar/${demandId}`;
@@ -161,4 +164,22 @@ export async function cancelDemand(f: FormData) {
   for (const a of (await getApps()).filter((x) => x.demandId === d.id && ["pending", "accepted"].includes(x.status))) { a.status = "cancelled"; a.updatedAt = now; await save("apps", a); }
   await log(u, "pedido.cancelado", "demand", d.id);
   redirect("/minhas?ok=Pedido cancelado.");
+}
+
+export async function createPlace(f: FormData) {
+  const u = await requireUser();
+  const list = await ensurePlaces();
+  const name = s(f, "name").replace(/\s+/g, " "), near = s(f, "near"), back = ["/oferecer", "/procurar"].includes(s(f, "voltar")) ? s(f, "voltar") : "/oferecer";
+  const here = `/bairro/novo?voltar=${encodeURIComponent(back)}`;
+  if (name.length < 3 || name.length > 60 || !/^[\p{L}\p{N} ().'’\-\/]+$/u.test(name)) fail(here, "Informe o nome do bairro (3 a 60 letras; use parênteses para a cidade, ex.: Bairro X (Contagem)).");
+  const ref = placeByName(near);
+  if (!ref) fail(here, "Escolha o bairro mais próximo da lista.");
+  const existing = placeByName(name);
+  if (existing) fail(here, `"${existing.name}" já existe na lista. Selecione-o no campo de bairro.`);
+  if (list.filter((c) => c.by === u.id).length >= 15) fail(here, "Limite de bairros cadastrados por usuário atingido.");
+  const c: CustomPlace = { id: newId(), name, lat: ref!.lat, lng: ref!.lng, region: COMMUNITY_REGION, near: ref!.name, by: u.id, createdAt: new Date().toISOString() };
+  await save("places", c);
+  await log(u, "bairro.criado", "place", c.id, `${name} (próximo de ${c.near})`);
+  revalidatePath("/", "layout");
+  redirect(`${back}?ok=${encodeURIComponent(`Bairro "${name}" cadastrado! Já pode selecioná-lo na lista.`)}`);
 }

@@ -1,6 +1,6 @@
 import { cancelDemand, cancelRide, decideApplication } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
-import { fmtDate, getApps, getDemands, getRides, getUsers, userMap } from "@/lib/data";
+import { ensurePlaces, fmtDate, getApps, getDemands, getRides, getUsers, userMap } from "@/lib/data";
 import { rankRides, seatsLeft } from "@/lib/match";
 import { dirTag, Flash, Route, statusTag, when } from "@/components/ui";
 import Link from "next/link";
@@ -9,6 +9,7 @@ const wa = (p: string) => `https://wa.me/55${p.replace(/\D/g, "").replace(/^55/,
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const u = await requireUser(); const sp = await searchParams;
+  await ensurePlaces();
   const [rides, apps, users, demands] = await Promise.all([getRides(), getApps(), getUsers(), getDemands()]);
   const um = userMap(users);
   const myRides = rides.filter((r) => r.driverId === u.id).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));

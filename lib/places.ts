@@ -104,5 +104,11 @@ export const PLACES: Place[] = ALL.filter((p) => (seen.has(p.name) ? false : (se
 export const REGIONS = [...new Set(PLACES.map((p) => p.region))];
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const COMMUNITY_REGION = "Cadastrados pelos usuários";
 const byNorm = new Map(PLACES.map((p) => [norm(p.name), p]));
-export const placeByName = (n: string) => byNorm.get(norm(n));
+let custom: Place[] = [];
+export function setCustomPlaces(list: Place[]) { custom = list; }
+export const allPlaces = (): Place[] => [...PLACES, ...custom];
+export const allRegions = (): string[] => (custom.length ? [...REGIONS, COMMUNITY_REGION] : REGIONS);
+export const normPlace = norm;
+export const placeByName = (n: string) => byNorm.get(norm(n)) ?? custom.find((c) => norm(c.name) === norm(n));
