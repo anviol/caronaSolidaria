@@ -103,7 +103,7 @@ const seen = new Set<string>();
 export const PLACES: Place[] = ALL.filter((p) => (seen.has(p.name) ? false : (seen.add(p.name), true)));
 export const REGIONS = [...new Set(PLACES.map((p) => p.region))];
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 export const COMMUNITY_REGION = "Cadastrados pelos usuários";
 const byNorm = new Map(PLACES.map((p) => [norm(p.name), p]));
 let custom: Place[] = [];
