@@ -13,6 +13,7 @@ export interface Ride {
   id: string; driverId: string; direction: Direction; date: string; time: string;
   place: string;            // ida: ponto de partida | volta: destino final
   stops: string[];          // paradas no caminho
+  days?: number[];          // carona repetida: dias da semana (0=dom … 6=sáb), a partir de `date`. Vazio = só em `date`
   seats: number; car: string; notes: string; status: "open" | "cancelled"; createdAt: string;
 }
 export interface Demand {
@@ -21,6 +22,7 @@ export interface Demand {
 }
 export interface Application {
   id: string; rideId: string; demandId: string; riderId: string; driverId: string; place: string; message: string;
+  date?: string;            // dia da carona (vale para caronas repetidas). Antigas: usar a data da carona
   score: number; status: "pending" | "accepted" | "rejected" | "cancelled"; createdAt: string; updatedAt: string;
 }
 export interface LogEntry {

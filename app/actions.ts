@@ -7,7 +7,7 @@ import { LINK_COOKIE, LINK_COOKIE_PATH, PendingLink } from "@/lib/google";
 import { load, newId, save } from "@/lib/store";
 import { Application, Demand, Direction, Ride, User } from "@/lib/types";
 import { CustomPlace, ensurePlaces, getApps, getDemands, getRides, getUsers, todayBR } from "@/lib/data";
-import { evaluate, seatsLeft } from "@/lib/match";
+import { appDate, evaluate, seatsLeft } from "@/lib/match";
 import { PLACES, COMMUNITY_REGION, placeByName } from "@/lib/places";
 import { log } from "@/lib/log";
 
@@ -152,12 +152,18 @@ export async function createRide(f: FormData) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < todayBR()) fail("/oferecer", "Escolha uma data válida (hoje ou futura).");
   if (!/^\d{2}:\d{2}$/.test(time)) fail("/oferecer", "Informe o horário.");
   if (!placeByName(place)) fail("/oferecer", "Escolha o bairro/cidade da lista.");
+  // frequência: um dia só, segunda a sexta ou dias escolhidos
+  const freq = s(f, "freq");
+  const days = freq === "uteis" ? [1, 2, 3, 4, 5]
+    : freq === "dias" ? [...new Set(f.getAll("days").map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort() : [];
+  if (freq === "dias" && days.length === 0) fail("/oferecer", "Marque pelo menos um dia da semana.");
   const r: Ride = {
     id: newId(), driverId: u.id, direction, date, time, place, stops: [...new Set(stops)].slice(0, 6), seats,
+    ...(days.length ? { days } : {}),
     car: s(f, "car").slice(0, 60), notes: s(f, "notes").slice(0, 300), status: "open", createdAt: new Date().toISOString(),
   };
   await save("rides", r);
-  await log(u, "carona.criada", "ride", r.id, `${direction} ${date} ${time} ${place} paradas=${r.stops.join("|")} vagas=${seats}`);
+  await log(u, "carona.criada", "ride", r.id, `${direction} ${date} ${time} ${place} paradas=${r.stops.join("|")} vagas=${seats}${days.length ? ` dias=${days.join(",")}` : ""}`);
   revalidatePath("/", "layout");
   redirect("/minhas?ok=Carona publicada!");
 }
@@ -186,16 +192,16 @@ export async function applyToRide(f: FormData) {
   if (!ride || !demand || demand.riderId !== u.id) return fail("/procurar", "Pedido não encontrado.");
   if (ride.driverId === u.id) return fail(back, "Você não pode pedir carona na sua própria oferta.");
   const apps = await getApps();
-  if (apps.some((a) => a.rideId === rideId && a.riderId === u.id && ["pending", "accepted"].includes(a.status))) return fail(back, "Você já se candidatou a esta carona.");
+  if (apps.some((a) => a.rideId === rideId && a.riderId === u.id && appDate(a, ride) === demand.date && ["pending", "accepted"].includes(a.status))) return fail(back, "Você já pediu esta carona para este dia.");
   const ev = evaluate(ride, demand);
-  if (!ev || seatsLeft(ride, apps) < 1) return fail(back, "Esta carona não está mais disponível.");
+  if (!ev || seatsLeft(ride, apps, demand.date) < 1) return fail(back, "Esta carona não está mais disponível neste dia.");
   const now = new Date().toISOString();
   const a: Application = {
-    id: newId(), rideId, demandId, riderId: u.id, driverId: ride.driverId, place: demand.place, message: s(f, "message").slice(0, 200),
+    id: newId(), rideId, demandId, riderId: u.id, driverId: ride.driverId, place: demand.place, message: s(f, "message").slice(0, 200), date: demand.date,
     score: ev.score, status: "pending", createdAt: now, updatedAt: now,
   };
   await save("apps", a);
-  await log(u, "candidatura.criada", "application", a.id, `ride=${rideId} demand=${demandId} score=${ev.score} dist=${ev.dist.toFixed(1)}km`);
+  await log(u, "candidatura.criada", "application", a.id, `ride=${rideId} demand=${demandId} dia=${demand.date} score=${ev.score} dist=${ev.dist.toFixed(1)}km`);
   redirect(`${back}?ok=Pedido enviado ao motorista! Acompanhe em "Minhas caronas".`);
 }
 
@@ -218,7 +224,7 @@ export async function decideApplication(f: FormData) {
     if (ride.driverId !== u.id) return fail("/minhas", "Apenas o motorista pode decidir.");
     if (a.status !== "pending") return fail("/minhas", "Esta candidatura já foi decidida.");
     if (decision === "accept") {
-      if (seatsLeft(ride, await getApps()) < 1) return fail("/minhas", "Não há mais vagas nesta carona.");
+      if (seatsLeft(ride, await getApps(), appDate(a, ride)) < 1) return fail("/minhas", "Não há mais vagas nesta carona neste dia.");
       a.status = "accepted";
       const d = await load<Demand>("demands", a.demandId);
       if (d) { d.status = "matched"; await save("demands", d); }

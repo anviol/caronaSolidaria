@@ -6,7 +6,7 @@ import { ensurePlaces, getApps, getRides, getUsers, userMap } from "@/lib/data";
 import { load } from "@/lib/store";
 import { rankRides, seatsLeft } from "@/lib/match";
 import { Demand } from "@/lib/types";
-import { dirTag, Flash, Route, statusTag, when } from "@/components/ui";
+import { dirTag, Flash, repeatTag, Route, statusTag, when } from "@/components/ui";
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ erro?: string; ok?: string }> }) {
   const u = await requireUser();
@@ -28,9 +28,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     {ranked.map(({ ride, ev }, i) => {
       const drv = um.get(ride.driverId); const ap = mine.find((a) => a.rideId === ride.id);
       return (<div className="card" key={ride.id}>
-        <div className="split"><div>{i === 0 && <span className="tag accepted">⭐ Melhor match</span>} {dirTag(ride.direction)}</div><b>{ev.score}% compatível</b></div>
+        <div className="split"><div>{i === 0 && <span className="tag accepted">⭐ Melhor match</span>} {dirTag(ride.direction)} {repeatTag(ride)}</div><b>{ev.score}% compatível</b></div>
         <Route ride={ride} />
-        <div className="mut">{when(ride)} · {drv?.name.split(" ")[0]} · {seatsLeft(ride, apps)} vaga(s){ride.car ? ` · ${ride.car}` : ""}</div>
+        <div className="mut">{when({ date: d.date, time: ride.time })} · {drv?.name.split(" ")[0]} · {seatsLeft(ride, apps, d.date)} vaga(s){ride.car ? ` · ${ride.car}` : ""}</div>
         <div className="mut">{ev.exact ? "Passa pelo seu ponto" : `Passa a ~${ev.dist.toFixed(1)} km do seu ponto`} · diferença de {ev.dt} min</div>
         {ride.notes && <div className="mut">“{ride.notes}”</div>}
         {ap ? <div className="actions">{statusTag(ap.status)}{ap.status === "accepted" && drv && <span>📱 {drv.name}: <a href={`https://wa.me/55${drv.phone.replace(/\D/g, "").replace(/^55/, "")}`}>{drv.phone}</a></span>}</div> :

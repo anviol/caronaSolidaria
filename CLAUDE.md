@@ -12,6 +12,7 @@ Produção: https://caronas-fundep.vercel.app
   - Sem `BLOB_READ_WRITE_TOKEN`, grava em `.data/` local.
   - Limitações: não há transações (corrida em ler-modificar-gravar) e fica lento com milhares de registros.
 - CSS próprio em `app/globals.css`, mobile-first.
+  - No celular (≤ 600px) o menu vira abas fixas embaixo (`components/TabBar.tsx`); Sair e Admin ficam em `/conta`. Alvos de toque ≥ 44px.
   - Tema claro/escuro via `data-theme` no `<html>`, `prefers-color-scheme` e localStorage `theme` (`components/ThemeToggle.tsx`).
   - Um script inline no `layout.tsx` evita o flash de tema.
 - Alias `@/` → raiz do projeto. Está configurado no `tsconfig.json` (`baseUrl`) **e** no `next.config.mjs` (webpack alias), e os dois são necessários.
@@ -27,6 +28,10 @@ Produção: https://caronas-fundep.vercel.app
 - `lib/match.ts`: a rota é a polilinha (ida: origem→paradas→Fundep; volta: Fundep→paradas→destino).
   - Match se a distância do caroneiro até a rota for ≤ 3 km (`MAX_KM`) e a diferença de horário ≤ a flexibilidade.
   - Score = 100 − dist·12 − dt·0,7. Exige vagas livres.
+  - **Carona repetida**: `Ride.days` (0=dom … 6=sáb) a partir de `Ride.date`, até ser cancelada. Sem `days` = só em `date`.
+    Helpers: `runsOn`, `nextDate`, `weekday`, `isRecurring`. Textos: `daysLabel`/`whenRide` em `components/ui.tsx`.
+  - **Vagas valem por dia**: `Application.date` guarda o dia da carona; `seatsLeft(ride, apps, dia)`. Candidaturas antigas sem `date` usam `appDate()` (= data da carona).
+  - Pedido (Demand) continua sendo de um dia só.
 - `lib/auth.ts`: senha com scrypt, cookie `cf_session` = `id.exp.sv.assinatura` (HMAC com `SESSION_SECRET`).
   - `sv` (versão da sessão, em `User.sv`) sobe ao trocar a senha ou ao retomar a conta pelo Google: derruba as outras sessões. Cookie antigo `id.exp.assinatura` vale como `sv` 0.
   - `hasPassword(u)`: conta criada só pelo Google/Microsoft tem `pass` vazio.

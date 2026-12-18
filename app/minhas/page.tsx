@@ -1,8 +1,8 @@
 import { cancelDemand, cancelRide, decideApplication } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { ensurePlaces, fmtDate, getApps, getDemands, getRides, getUsers, userMap } from "@/lib/data";
-import { rankRides, seatsLeft } from "@/lib/match";
-import { dirTag, Flash, Route, statusTag, when } from "@/components/ui";
+import { appDate, isRecurring, rankRides, seatsLeft, weekday } from "@/lib/match";
+import { dirTag, DOW_SHORT, Flash, repeatTag, Route, statusTag, when, whenRide } from "@/components/ui";
 import Link from "next/link";
 
 const wa = (p: string) => `https://wa.me/55${p.replace(/\D/g, "").replace(/^55/, "")}`;
@@ -19,13 +19,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     <h2>Eu ofereço</h2>
     {myRides.length === 0 && <div className="card mut">Você ainda não ofereceu caronas. <Link href="/oferecer">Oferecer agora</Link></div>}
     {myRides.map((r) => {
-      const ra = apps.filter((a) => a.rideId === r.id && a.status !== "cancelled");
+      const ra = apps.filter((a) => a.rideId === r.id && a.status !== "cancelled").sort((a, b) => appDate(a, r).localeCompare(appDate(b, r)));
       const waiting = demands.filter((d) => d.status === "open" && d.riderId !== u.id && rankRides([r], apps, d, "") .length > 0);
-      return (<div className="card" key={r.id}><div className="split"><div>{dirTag(r.direction)} {statusTag(r.status)}</div><b>{when(r)}</b></div>
-        <Route ride={r} /><div className="mut">{seatsLeft(r, apps)} de {r.seats} vaga(s) livres</div>
+      return (<div className="card" key={r.id}><div className="split"><div>{dirTag(r.direction)} {repeatTag(r)} {statusTag(r.status)}</div><b>{whenRide(r)}</b></div>
+        <Route ride={r} /><div className="mut">{isRecurring(r) ? `${r.seats} vaga(s) por dia` : `${seatsLeft(r, apps)} de ${r.seats} vaga(s) livres`}</div>
         {r.status === "open" && waiting.length > 0 && <div className="mut">🔎 {waiting.length} pessoa(s) procurando carona compatível com esta rota/horário.</div>}
-        {ra.map((a) => { const p = um.get(a.riderId); return (<div key={a.id} className="card" style={{ margin: "10px 0 0" }}>
-          <div className="split"><b>{p?.name}</b>{statusTag(a.status)}</div><div className="mut">Embarque/desembarque: {a.place} · {a.score}% compatível</div>
+        {ra.map((a) => { const p = um.get(a.riderId); return (<div key={a.id} className="item">
+          <div className="split"><b>{p?.name}</b>{statusTag(a.status)}</div>{isRecurring(r) && <div><b>📅 {DOW_SHORT[weekday(appDate(a, r))]}, {fmtDate(appDate(a, r))}</b> <span className="mut">· {seatsLeft(r, apps, appDate(a, r))} vaga(s) livre(s) neste dia</span></div>}
+          <div className="mut">Embarque/desembarque: {a.place} · {a.score}% compatível</div>
           {a.message && <div className="mut">“{a.message}”</div>}
           {a.status === "accepted" && p && <div>📱 <a href={wa(p.phone)}>{p.phone}</a></div>}
           <div className="actions">

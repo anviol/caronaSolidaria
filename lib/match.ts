@@ -25,9 +25,26 @@ export function routeLabel(r: Ride) {
 }
 export const MAX_KM = 3;
 
+// ── Datas e caronas repetidas ──
+/** Dia da semana de "AAAA-MM-DD" (0=dom … 6=sáb), sem depender do fuso do servidor. */
+export const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+export const isRecurring = (r: Pick<Ride, "days">) => !!r.days?.length;
+/** A carona acontece neste dia? */
+export const runsOn = (r: Ride, date: string) => isRecurring(r) ? date >= r.date && r.days!.includes(weekday(date)) : r.date === date;
+/** Próximo dia em que a carona acontece, a partir de `from` (inclusive), ou null se já passou. */
+export function nextDate(r: Ride, from: string) {
+  if (!isRecurring(r)) return r.date >= from ? r.date : null;
+  const start = r.date > from ? r.date : from;
+  for (let i = 0; i < 7; i++) { const d = addDays(start, i); if (r.days!.includes(weekday(d))) return d; }
+  return null;
+}
+/** Dia de uma candidatura (as antigas não guardavam a data: era a da carona). */
+export const appDate = (a: Application, r: Ride) => a.date || r.date;
+
 /** Retorna distância (km) do ponto do caroneiro até a rota e a diferença de horário. */
 export function evaluate(ride: Ride, d: { direction: string; date: string; time: string; flex: number; place: string }) {
-  if (ride.status !== "open" || ride.direction !== d.direction || ride.date !== d.date) return null;
+  if (ride.status !== "open" || ride.direction !== d.direction || !runsOn(ride, d.date)) return null;
   const p = placeByName(d.place);
   if (!p) return null;
   const pts = routePoints(ride);
@@ -39,13 +56,14 @@ export function evaluate(ride: Ride, d: { direction: string; date: string; time:
   return { dist, dt, score, exact: dist < 0.6 };
 }
 
-export function seatsLeft(ride: Ride, apps: Application[]) {
-  return ride.seats - apps.filter((a) => a.rideId === ride.id && a.status === "accepted").length;
+/** Vagas livres num dia. As vagas valem por dia: carona repetida tem `seats` vagas em cada dia. */
+export function seatsLeft(ride: Ride, apps: Application[], date = ride.date) {
+  return ride.seats - apps.filter((a) => a.rideId === ride.id && a.status === "accepted" && appDate(a, ride) === date).length;
 }
 
 export function rankRides(rides: Ride[], apps: Application[], d: Demand, riderId: string) {
   return rides
-    .filter((r) => r.driverId !== riderId && seatsLeft(r, apps) > 0)
+    .filter((r) => r.driverId !== riderId && seatsLeft(r, apps, d.date) > 0)
     .map((r) => ({ ride: r, ev: evaluate(r, d) }))
     .filter((x): x is { ride: Ride; ev: NonNullable<ReturnType<typeof evaluate>> } => !!x.ev)
     .sort((a, b) => b.ev.score - a.ev.score);

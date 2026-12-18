@@ -3,7 +3,7 @@ import { hasPassword, requireUser } from "@/lib/auth";
 import { googleEnabled } from "@/lib/google";
 import { Flash } from "@/components/ui";
 import GoogleButton from "@/components/GoogleButton";
-import { setPassword, unlinkGoogle, updateProfile } from "@/app/actions";
+import { logout, setPassword, unlinkGoogle, updateProfile } from "@/app/actions";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +47,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <label htmlFor="phone">WhatsApp / telefone (com DDD)</label><input id="phone" name="phone" type="tel" required defaultValue={u.phone} autoComplete="tel" />
       <button className="btn block">Salvar</button>
     </form>
+    <div className="actions">
+      {u.admin && <Link className="btn sec" href="/admin">Painel do admin</Link>}
+      <form action={logout}><button className="btn sec">Sair da conta</button></form>
+    </div>
     <p className="mut">Para apagar sua conta e seus dados, veja a <Link href="/privacidade">Política de Privacidade</Link>.</p>
   </div>);
 }

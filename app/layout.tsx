@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Nav } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Carona Fundep", description: "Caronas solidárias para ir e voltar da Fundep durante a greve de ônibus." };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (<html lang="pt-BR" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}` }} /></head><body><Nav /><main className="wrap">{children}</main>

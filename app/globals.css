@@ -51,3 +51,41 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gbtn{background:#131314;border-color:#8e918f;color:#e3e3e3}:root:not([data-theme=light]) .gbtn:hover{background:#1f1f20}}
 .methods{list-style:none;padding:0;margin:8px 0 0}.methods li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .methods li:first-child{border-top:0}
+/* Frequência da carona (só um dia / seg a sex / escolher dias). Sem JS: :has() mostra os dias. */
+fieldset.freq{border:0;padding:0;margin:12px 0 0;min-width:0}
+fieldset.freq legend{font-weight:600;font-size:14px;padding:0;margin:0 0 6px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.seg label,.days label{margin:0;font-weight:600;font-size:14px;cursor:pointer;position:relative}
+.seg input,.days input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 4px;border-radius:9px;text-align:center;line-height:1.2;color:var(--mut)}
+.seg input:checked+span{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.seg input:focus-visible+span,.days input:focus-visible+span{outline:2px solid var(--pri);outline-offset:2px}
+.days{display:none;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.days span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);text-transform:capitalize}
+.days input:checked+span{background:var(--pri);border-color:var(--pri);color:#fff}
+.rep-hint,.d-rep{display:none}
+.freq:has(input[value=dias]:checked) .days{display:grid}
+.freq:has(input[value=uteis]:checked) .rep-hint,.freq:has(input[value=dias]:checked) .rep-hint{display:block;margin:8px 0 0}
+.freq:has(input[value=uteis]:checked) .d-rep,.freq:has(input[value=dias]:checked) .d-rep{display:inline}
+.freq:has(input[value=uteis]:checked) .d-one,.freq:has(input[value=dias]:checked) .d-one{display:none}
+.tag.rep{color:var(--pri)}
+/* Item dentro de um card (ex.: candidatura numa carona): separado por linha, sem card aninhado */
+.item{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+/* ── Celular: menu de abas embaixo, topo enxuto, alvos de toque ≥ 44px ── */
+.tabbar{display:none}
+nav .desk{display:contents}
+.desk form{display:contents}
+@media(max-width:600px){
+  nav .desk{display:none}
+  header.top .wrap{padding:8px 16px}
+  .brand{white-space:nowrap}
+  nav a,nav button,.theme{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+  .btn.sm{min-height:44px}
+  .seg span{min-height:44px}
+  body:has(.tabbar){padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border-radius:10px;color:var(--mut);font-size:12px;font-weight:600}
+  .tabbar a[aria-current=page]{color:var(--pri)}
+  .tabbar a:focus-visible{outline:2px solid var(--pri);outline-offset:-2px}
+}
+.brand{display:inline-flex;align-items:center;min-height:44px}

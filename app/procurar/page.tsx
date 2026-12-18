@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createDemand } from "@/app/actions";
 import { requireUser } from "@/lib/auth";
 import { ensurePlaces, todayBR } from "@/lib/data";
@@ -20,5 +21,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <PlaceSelect name="place" label="Seu bairro/cidade (manhã: onde embarca; saída: onde desce)" back="/procurar" />
       <label htmlFor="notes">Observações (opcional)</label><textarea id="notes" name="notes" />
       <button className="btn block">Buscar caronas</button>
-    </form></div>);
+    </form>
+    <p className="mut">Prefere olhar tudo? <Link href="/caronas">Ver todas as caronas disponíveis</Link></p></div>);
 }
