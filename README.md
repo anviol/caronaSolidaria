@@ -1,3 +1,5 @@
+> **Classificação: Pública** — pode ser usado e compartilhado livremente.
+
 # Carona Fundep
 
 Plataforma de caronas colaborativas (greve de ônibus) para ir e voltar da Fundep.

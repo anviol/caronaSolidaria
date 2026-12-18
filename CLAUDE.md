@@ -1,3 +1,5 @@
+> **Classificação: Pública** — pode ser usado e compartilhado livremente.
+
 # CLAUDE.md — Carona Fundep
 
 App de caronas para ir e voltar da Fundep (Belo Horizonte) durante a greve de ônibus. A interface é toda em **português (pt-BR)**.
