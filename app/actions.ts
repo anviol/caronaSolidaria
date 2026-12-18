@@ -1,7 +1,9 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { checkPassword, currentUser, endSession, hashPassword, requireUser, startSession } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { adminEmails, checkPassword, currentUser, endSession, hashPassword, hasPassword, readToken, requireUser, startSession } from "@/lib/auth";
+import { LINK_COOKIE, LINK_COOKIE_PATH, PendingLink } from "@/lib/google";
 import { load, newId, save } from "@/lib/store";
 import { Application, Demand, Direction, Ride, User } from "@/lib/types";
 import { CustomPlace, ensurePlaces, getApps, getDemands, getRides, getUsers, todayBR } from "@/lib/data";
@@ -20,27 +22,117 @@ export async function register(f: FormData) {
   if (pw.length < 6) fail("/cadastro", "A senha deve ter pelo menos 6 caracteres.");
   if (!f.get("consent")) fail("/cadastro", "É necessário aceitar o uso dos dados para o programa de caronas.");
   const users = await getUsers();
-  if (users.some((u) => u.email === email)) fail("/cadastro", "Este e-mail já está cadastrado. Entre com sua senha.");
-  const admins = (process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+  const existing = users.find((u) => u.email === email);
+  if (existing) {
+    if (hasPassword(existing)) fail("/cadastro", "Este e-mail já está cadastrado. Entre com sua senha.");
+    // conta criada pelo Google/Microsoft: não dá para pôr senha sem provar que é o dono do e-mail
+    fail("/cadastro", `Este e-mail já tem conta criada com ${existing.googleSub ? "o Google" : "a Microsoft"}. Entre por lá e, se quiser, crie uma senha em "Minha conta".`);
+  }
+  const admins = adminEmails();
   const admin = admins.length ? admins.includes(email) : users.length === 0;
-  const u: User = { id: newId(), name, email, phone, pass: hashPassword(pw), admin, createdAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const u: User = { id: newId(), name, email, phone, pass: hashPassword(pw), admin, createdAt: now, consentAt: now };
   await save("users", u);
   await log(u, "usuario.cadastro", "user", u.id, admin ? "admin" : "");
-  await startSession(u.id);
+  await startSession(u);
   redirect("/painel");
 }
 
 export async function login(f: FormData) {
   const email = s(f, "email").toLowerCase(), pw = s(f, "password");
   const u = (await getUsers()).find((x) => x.email === email);
+  if (u && !hasPassword(u)) {
+    await log(u, "login.falha", "user", u.id, "conta sem senha");
+    fail("/entrar", `Esta conta foi criada com ${u.googleSub ? "o Google" : "a Microsoft"} e ainda não tem senha. Use o botão ${u.googleSub ? "do Google" : "da Microsoft"} acima. Depois, se quiser, crie uma senha em "Minha conta".`);
+  }
   if (!u || !checkPassword(pw, u.pass)) {
     await log(null, "login.falha", "user", email.slice(0, 80));
     fail("/entrar", "E-mail ou senha incorretos.");
   } else {
-    await startSession(u.id);
+    await startSession(u);
     await log(u, "login.sucesso", "user", u.id);
-    redirect("/painel");
+    redirect(u.phone ? "/painel" : "/completar");
   }
+}
+
+// ── Vínculo pendente: entrou com o Google e já existia conta com senha para o mesmo e-mail ──
+async function pendingLink() {
+  const p = readToken<PendingLink>((await cookies()).get(LINK_COOKIE)?.value);
+  if (!p) fail("/entrar", "O tempo para ligar a conta acabou. Entre com o Google de novo.");
+  const u = await load<User>("users", p!.uid);
+  if (!u || u.email !== p!.email) fail("/entrar", "Conta não encontrada. Entre com o Google de novo.");
+  if ((await getUsers()).some((x) => x.googleSub === p!.sub && x.id !== u!.id)) fail("/entrar", "Esta conta Google já está ligada a outro cadastro.");
+  return { p: p!, u: u! };
+}
+const clearLink = async () => (await cookies()).delete({ name: LINK_COOKIE, path: LINK_COOKIE_PATH });
+
+/** Confirma com a senha atual e liga o Google à conta. */
+export async function linkGoogleWithPassword(f: FormData) {
+  const { p, u } = await pendingLink();
+  if (!checkPassword(s(f, "password"), u.pass)) {
+    await log(null, "login.falha", "user", u.id, "vincular google: senha incorreta");
+    fail("/vincular", "Senha incorreta. Tente de novo ou use a opção \"Não sei a senha\".");
+  }
+  u.googleSub = p.sub; u.emailVerifiedAt ||= new Date().toISOString();
+  await save("users", u);
+  await clearLink();
+  await log(u, "login.google.vinculo", "user", u.id, "confirmado com senha");
+  await startSession(u);
+  redirect(u.phone ? "/painel" : "/completar");
+}
+
+/**
+ * O dono do e-mail (comprovado pelo Google) não sabe a senha: liga o Google, desativa a senha antiga
+ * e derruba as outras sessões. Protege contra quem cadastrou o e-mail de outra pessoa.
+ */
+export async function linkGoogleResetPassword() {
+  const { p, u } = await pendingLink();
+  u.googleSub = p.sub; u.emailVerifiedAt ||= new Date().toISOString();
+  u.pass = ""; u.sv = (u.sv || 0) + 1;
+  await save("users", u);
+  await clearLink();
+  await log(u, "login.google.vinculo", "user", u.id, "senha antiga desativada");
+  await startSession(u);
+  redirect(`/conta?ok=${encodeURIComponent("Conta ligada ao Google. A senha antiga foi desativada; confira seus dados e, se quiser, crie uma nova senha.")}`);
+}
+
+// ── Minha conta ──
+export async function updateProfile(f: FormData) {
+  const u = await requireUser();
+  const name = s(f, "name").replace(/\s+/g, " "), phone = s(f, "phone").replace(/[^\d+() -]/g, "");
+  if (name.length < 3 || name.length > 80) fail("/conta", "Informe seu nome completo.");
+  if (phone.replace(/\D/g, "").length < 10) fail("/conta", "Informe um WhatsApp/telefone com DDD.");
+  const changed = [name !== u.name && "nome", phone !== u.phone && "telefone"].filter(Boolean).join(",");
+  u.name = name; u.phone = phone;
+  await save("users", u);
+  if (changed) await log(u, "perfil.atualizado", "user", u.id, changed);
+  redirect(`/conta?ok=${encodeURIComponent("Dados atualizados.")}`);
+}
+
+export async function setPassword(f: FormData) {
+  const u = await requireUser();
+  const had = hasPassword(u), cur = s(f, "current"), pw = s(f, "password"), pw2 = s(f, "password2");
+  if (had && !checkPassword(cur, u.pass)) {
+    await log(u, "login.falha", "user", u.id, "troca de senha: senha atual incorreta");
+    fail("/conta", "Senha atual incorreta.");
+  }
+  if (pw.length < 6) fail("/conta", "A nova senha deve ter pelo menos 6 caracteres.");
+  if (pw !== pw2) fail("/conta", "As duas senhas não são iguais.");
+  u.pass = hashPassword(pw); u.sv = (u.sv || 0) + 1; // derruba sessões em outros aparelhos
+  await save("users", u);
+  await startSession(u);
+  await log(u, had ? "senha.alterada" : "senha.criada", "user", u.id);
+  redirect(`/conta?ok=${encodeURIComponent(had ? "Senha alterada. Outros aparelhos foram desconectados." : "Senha criada. Agora você também pode entrar com e-mail e senha.")}`);
+}
+
+export async function unlinkGoogle() {
+  const u = await requireUser();
+  if (!u.googleSub) redirect("/conta");
+  if (!hasPassword(u) && !u.msSub) fail("/conta", "Crie uma senha antes de desligar o Google, senão você não consegue mais entrar.");
+  delete u.googleSub;
+  await save("users", u);
+  await log(u, "conta.google.desvinculada", "user", u.id);
+  redirect(`/conta?ok=${encodeURIComponent("Conta Google desligada.")}`);
 }
 
 export async function logout() {

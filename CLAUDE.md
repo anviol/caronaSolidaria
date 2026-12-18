@@ -25,32 +25,50 @@ Produção: https://caronas-fundep.vercel.app
 - `lib/match.ts`: a rota é a polilinha (ida: origem→paradas→Fundep; volta: Fundep→paradas→destino).
   - Match se a distância do caroneiro até a rota for ≤ 3 km (`MAX_KM`) e a diferença de horário ≤ a flexibilidade.
   - Score = 100 − dist·12 − dt·0,7. Exige vagas livres.
-- `lib/auth.ts`: senha com scrypt, cookie `cf_session` assinado com HMAC (`SESSION_SECRET`).
+- `lib/auth.ts`: senha com scrypt, cookie `cf_session` = `id.exp.sv.assinatura` (HMAC com `SESSION_SECRET`).
+  - `sv` (versão da sessão, em `User.sv`) sobe ao trocar a senha ou ao retomar a conta pelo Google: derruba as outras sessões. Cookie antigo `id.exp.assinatura` vale como `sv` 0.
+  - `hasPassword(u)`: conta criada só pelo Google/Microsoft tem `pass` vazio.
+  - `signToken`/`readToken`: token curto assinado para estado em cookie (vínculo pendente).
   - `requireUser()` manda para `/entrar` ou, se o usuário não tiver telefone, para `/completar`.
-  - `requireAdmin()`.
+  - `requireAdmin()`; `adminEmails()` lê `ADMIN_EMAILS`.
+- `lib/google.ts` + `app/api/auth/google/*`: login Google (OIDC code flow + PKCE, `prompt=select_account`).
+  - A identidade é `googleSub = sub`. Exige `email_verified`; valida `iss`, `aud`, `nonce` e `exp`.
+  - `?modo=vincular` liga o Google à conta logada (página `/conta`).
+  - `GOOGLE_AUTH_URL`/`GOOGLE_TOKEN_URL` só existem para testar com servidor simulado.
 - `lib/microsoft.ts` + `app/api/auth/microsoft/*`: login Microsoft (Entra ID, OIDC code flow + PKCE).
   - A identidade é `msSub = tid:oid`.
   - Vincula por e-mail **só** se `MS_TENANT` for um tenant específico (proteção nOAuth).
+- Fluxos de conta (uma conta por e-mail, que pode ter senha, Google ou os dois):
+  - Google novo → cria conta sem senha → `/completar` (telefone + consentimento).
+  - Google com e-mail de conta **com senha e e-mail nunca verificado** → `/vincular`: confirma a senha (liga e mantém a senha) ou "não sei a senha" (liga, apaga a senha e sobe `sv`). Protege contra quem pré-cadastrou o e-mail de outra pessoa.
+  - Google com e-mail já verificado ou conta sem senha → liga direto. E-mail já ligado a outro `googleSub` → recusa.
+  - Senha numa conta sem senha, ou cadastro com e-mail que só tem Google → mensagem para usar o Google e criar senha em `/conta`.
+  - `/conta`: editar nome/telefone, criar/trocar senha, ligar/desligar Google (só desliga se houver outra forma de entrar).
+  - Esqueceu a senha: entrar com o Google (mesmo e-mail) e criar outra em `/conta`. Não há recuperação por e-mail.
 - `lib/log.ts`: `log(ator, ação, entidade, id, detalhes)`. **Toda ação relevante deve gerar log** (é para estudo posterior com a Fundep).
-  - Ações já usadas: `usuario.cadastro`, `usuario.cadastro.microsoft`, `login.sucesso`, `login.falha`, `login.microsoft`, `logout`, `perfil.telefone`, `carona.criada`, `pedido.criado`, `candidatura.criada`, `match.confirmado`, `candidatura.recusada`, `candidatura.cancelada`, `carona.cancelada`, `pedido.cancelado`, `bairro.criado`.
+  - Ações já usadas: `usuario.cadastro`, `usuario.cadastro.microsoft`, `login.sucesso`, `login.falha`, `login.microsoft`, `login.google`, `login.google.vinculo`, `usuario.cadastro.google`, `conta.google.vinculada`, `conta.google.desvinculada`, `senha.criada`, `senha.alterada`, `perfil.atualizado`, `logout`, `perfil.telefone`, `carona.criada`, `pedido.criado`, `candidatura.criada`, `match.confirmado`, `candidatura.recusada`, `candidatura.cancelada`, `carona.cancelada`, `pedido.cancelado`, `bairro.criado`.
 - `app/actions.ts`: todas as server actions. Erros usam `fail(path, msg)`, que redireciona com `?erro=` (ou `&erro=`).
 - Páginas:
   - `/` (landing), `/entrar`, `/cadastro`, `/completar`, `/painel`
   - `/oferecer`, `/procurar`, `/procurar/[id]` (ranking de match), `/caronas`, `/minhas`
+  - `/conta` (formas de entrar, senha, dados), `/vincular` (vínculo pendente do Google), `/privacidade` (LGPD, pública)
   - `/bairro/novo` (cadastro de bairro pelo usuário: nome + bairro vizinho, cujas coordenadas são herdadas)
   - `/admin` e `/admin/export?tipo=logs|matches|caronas|pedidos` (CSV)
 
 ## Regras de negócio
 - O telefone/WhatsApp do outro lado só aparece **depois que o motorista aceita** a candidatura.
-- O cadastro exige consentimento para compartilhar os dados com a Fundep.
+- Projeto pessoal, **sem vínculo oficial com a Fundep**. O cadastro exige consentimento para usar os dados só para organizar as caronas (`ConsentCheckbox` em `components/ui.tsx`). Os dados não são compartilhados com a Fundep.
 - Admin: e-mails em `ADMIN_EMAILS`. Se a variável estiver vazia, o **primeiro usuário cadastrado** vira admin.
 - Cada usuário pode cadastrar no máximo 15 bairros. Nome duplicado (sem diferenciar acento) é recusado.
 
 ## Variáveis de ambiente (Vercel)
 - Obrigatórias: `SESSION_SECRET` e `BLOB_READ_WRITE_TOKEN` (injetado pelo store Blob).
 - `APP_URL=https://caronas-fundep.vercel.app`
+- Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (projeto "Carona Solidaria" no Google Cloud, cliente "Carona Web", público externo).
+  - Retornos cadastrados: `https://caronas-fundep.vercel.app/api/auth/google/callback` e `http://localhost:3000/api/auth/google/callback`.
+  - Local: `.env.local` (no `.gitignore`) com as duas chaves e **sem** `APP_URL`.
 - Opcionais: `ADMIN_EMAILS`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT`.
-  - O botão Microsoft só aparece quando há `MS_CLIENT_ID` e `MS_CLIENT_SECRET`.
+  - Os botões Google e Microsoft só aparecem quando há as respectivas chaves (`components/SocialLogin.tsx`).
   - Redirect URI no Entra: `https://caronas-fundep.vercel.app/api/auth/microsoft/callback`.
 - Nunca coloque segredos no código nem no chat.
 
@@ -58,7 +76,8 @@ Produção: https://caronas-fundep.vercel.app
 - Time `team_wH5T9swWZZAyRQTf7wBH4Ink`, projeto `prj_wceIP3nUq6Qa5i7PfWm5YEWUplZ1` (caronas-fundep), Node 22.x.
 - Blob store `store_5OXOHXrweznSvDUa` (privado, gru1).
 - A proteção Vercel Authentication está **desligada**, porque o site é público.
-- Até aqui o deploy foi feito pela API/MCP (`create_deployment` com arquivos inline), não pelo Git.
+- Todo push na `main` publica sozinho na Vercel.
+- Antes, o deploy era feito pela API/MCP (`create_deployment` com arquivos inline), não pelo Git.
   - Cada deploy precisa listar **todos** os arquivos. Os que não mudaram podem ir por `sha` (veja `list_deployment_files`).
   - Recomendado: conectar este repositório em Vercel → Settings → Git e deixar o push fazer o deploy.
 - Atenção: alguns arquivos no ar foram enviados com bytes ligeiramente diferentes dos locais (espaços ou quebras de linha). O conteúdo deste repositório é a fonte de verdade; o próximo deploy a partir dele resolve.
@@ -75,4 +94,6 @@ Para testar o fluxo: cadastro → oferecer → procurar → pedir → aceitar em
 - As coordenadas dos bairros e da Fundep são aproximadas e precisam de revisão.
 - Não há rate limit no login nem recuperação de senha.
 - O design system da empresa não foi aplicado: as cores e a fonte são provisórias.
-- Login Microsoft testado só com um servidor simulado. Falta registrar o app no Entra e testar de verdade.
+- Login Microsoft não está configurado (nenhum app registrado no Entra); o código continua lá.
+- Login Google testado localmente só com um servidor simulado; falta testar com a conta Google real.
+- Exclusão de conta é manual, a pedido por e-mail (ver `/privacidade`).

@@ -1,6 +1,14 @@
 export type Direction = "ida" | "volta"; // ida = casa -> Fundep (manhã) | volta = Fundep -> destino (saída)
 
-export interface User { id: string; name: string; email: string; phone: string; pass: string; admin: boolean; createdAt: string; msSub?: string; consentAt?: string; }
+export interface User {
+  id: string; name: string; email: string; phone: string;
+  pass: string;              // hash scrypt; vazio = conta sem senha (só Google/Microsoft)
+  admin: boolean; createdAt: string; consentAt?: string;
+  msSub?: string;            // identidade Microsoft (tid:oid)
+  googleSub?: string;        // identidade Google (sub)
+  emailVerifiedAt?: string;  // quando o e-mail foi confirmado por um provedor (Google)
+  sv?: number;               // versão da sessão: sobe para derrubar as sessões abertas
+}
 export interface Ride {
   id: string; driverId: string; direction: Direction; date: string; time: string;
   place: string;            // ida: ponto de partida | volta: destino final

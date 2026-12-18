@@ -16,6 +16,7 @@ export async function Nav() {
         {u ? (<>
           <Link href="/oferecer">Oferecer</Link><Link href="/procurar">Procurar</Link>
           <Link href="/caronas">Caronas</Link><Link href="/minhas">Minhas</Link>
+          <Link href="/conta">Conta</Link>
           {u.admin && <Link href="/admin">Admin</Link>}
           <form action={logout}><button type="submit">Sair</button></form>
         </>) : (<><Link href="/entrar">Entrar</Link><Link href="/cadastro">Cadastrar</Link></>)}
@@ -58,3 +59,8 @@ export function Route({ ride }: { ride: Ride }) {
   return <div className="route">{l.map((p, i) => <span key={i}>{i > 0 && <i> → </i>}{p}</span>)}</div>;
 }
 export const when = (r: { date: string; time: string }) => `${fmtDate(r.date)} às ${r.time}`;
+
+export function ConsentCheckbox() {
+  return (<label style={{ display: "flex", gap: 8, fontWeight: 500 }}><input type="checkbox" name="consent" style={{ width: "auto", minHeight: 0 }} />
+    <span>Concordo que meus dados (nome, e-mail, telefone, bairros e caronas) sejam guardados e usados só para organizar as caronas, conforme a <a href="/privacidade" target="_blank">Política de Privacidade</a>. Meu telefone só aparece para quem tiver carona confirmada comigo.</span></label>);
+}

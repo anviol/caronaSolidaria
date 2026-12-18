@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { startSession } from "@/lib/auth";
+import { adminEmails, startSession } from "@/lib/auth";
 import { newId, save } from "@/lib/store";
 import { getUsers } from "@/lib/data";
 import { log } from "@/lib/log";
@@ -52,7 +52,7 @@ export async function GET(req: Request) {
       if (!single) return back("Já existe uma conta com este e-mail. Entre com e-mail e senha.");
       byEmail.msSub = sub; await save("users", byEmail); user = byEmail; action = "login.microsoft.vinculo";
     } else {
-      const admins = (process.env.ADMIN_EMAILS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+      const admins = adminEmails();
       const admin = admins.length ? single && admins.includes(email) : users.length === 0;
       user = { id: newId(), name, email, phone: "", pass: "", admin, createdAt: new Date().toISOString(), msSub: sub } as User;
       await save("users", user);
@@ -60,7 +60,7 @@ export async function GET(req: Request) {
     }
   }
   await log(user, action, "user", user.id, admin_note(user));
-  await startSession(user.id);
+  await startSession(user);
   const res = NextResponse.redirect(`${base}${user.phone ? "/painel" : "/completar"}`);
   res.cookies.delete({ name: OAUTH_COOKIE, path: "/api/auth/microsoft" });
   return res;

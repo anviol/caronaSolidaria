@@ -41,3 +41,13 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .chips label{display:flex;gap:8px;align-items:center;margin:0;font-weight:500;font-size:14px}.chips input{width:auto;min-height:0}
 .hero{padding:28px 0}.hero h1{font-size:34px}
 @media(max-width:600px){.row{grid-template-columns:1fr}h1{font-size:23px}.hero h1{font-size:28px}nav a,nav button{padding:8px}}
+/* Login externo. Botão do Google segue as cores oficiais da marca (claro/escuro). */
+.social{display:flex;flex-direction:column;gap:10px;margin:0 0 4px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid #747775;background:#fff;color:#1f1f1f;font:500 15px/20px Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em}
+.gbtn:hover{background:#f2f2f2}
+.gbtn:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+:root[data-theme=dark] .gbtn{background:#131314;border-color:#8e918f;color:#e3e3e3}
+:root[data-theme=dark] .gbtn:hover{background:#1f1f20}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .gbtn{background:#131314;border-color:#8e918f;color:#e3e3e3}:root:not([data-theme=light]) .gbtn:hover{background:#1f1f20}}
+.methods{list-style:none;padding:0;margin:8px 0 0}.methods li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.methods li:first-child{border-top:0}
