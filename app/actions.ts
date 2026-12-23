@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { adminEmails, checkPassword, currentUser, endSession, hashPassword, hasPassword, readToken, requireUser, startSession } from "@/lib/auth";
+import { adminEmails, checkPassword, currentUser, endSession, hashPassword, hasPassword, readToken, requireAdmin, requireUser, startSession } from "@/lib/auth";
 import { LINK_COOKIE, LINK_COOKIE_PATH, PendingLink } from "@/lib/google";
 import { load, newId, save } from "@/lib/store";
 import { Application, Demand, Direction, Ride, User } from "@/lib/types";
@@ -10,6 +10,7 @@ import { CustomPlace, ensurePlaces, getApps, getDemands, getRides, getUsers, tod
 import { appDate, evaluate, seatsLeft } from "@/lib/match";
 import { PLACES, COMMUNITY_REGION, placeByName } from "@/lib/places";
 import { log } from "@/lib/log";
+import { migrateFromBlob } from "@/lib/migrate";
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const fail = (path: string, msg: string): never => redirect(`${path}${path.includes("?") ? "&" : "?"}erro=${encodeURIComponent(msg)}`);
@@ -280,4 +281,20 @@ export async function createPlace(f: FormData) {
   await log(u, "bairro.criado", "place", c.id, `${name} (próximo de ${c.near})`);
   revalidatePath("/", "layout");
   redirect(`${back}?ok=${encodeURIComponent(`Bairro "${name}" cadastrado! Já pode selecioná-lo na lista.`)}`);
+}
+
+// ── Migração única dos dados antigos (Vercel Blob → Postgres). Só admin. Pode repetir sem duplicar. ──
+export async function migrarBlob() {
+  const u = await requireAdmin();
+  let msg = "";
+  try {
+    const r = await migrateFromBlob();
+    msg = Object.entries(r).map(([k, v]) => `${k}: ${v.gravados} de ${v.lidos}`).join(" · ");
+    await log(u, "migracao.blob", "system", "blob", msg);
+  } catch (err) {
+    console.error("falha na migração", err);
+    fail("/admin", `A migração falhou: ${err instanceof Error ? err.message : String(err)}`.slice(0, 300));
+  }
+  revalidatePath("/", "layout");
+  redirect(`/admin?ok=${encodeURIComponent(`Migração concluída. ${msg}`)}`);
 }

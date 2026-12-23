@@ -7,10 +7,13 @@ Produção: https://caronas-fundep.vercel.app
 
 ## Stack
 - Next.js 15.5 (App Router, Server Actions, React 19). **TypeScript 5.x**: o Next 15 não suporta TS 7.
-- Persistência: **Vercel Blob privado** (`lib/store.ts`), com um JSON por entidade em `<coleção>/<id>.json`.
+- Persistência: **Postgres (Neon)** via `@neondatabase/serverless` (HTTP), em `lib/store.ts`.
+  - Tabela única `docs (coll, id, data jsonb, updated_at)`, criada sozinha no primeiro acesso. Um JSON por entidade.
   - Coleções: `users`, `rides`, `demands`, `apps`, `logs`, `places`.
-  - Sem `BLOB_READ_WRITE_TOKEN`, grava em `.data/` local.
-  - Limitações: não há transações (corrida em ler-modificar-gravar) e fica lento com milhares de registros.
+  - Sem `DATABASE_URL`, usa o Vercel Blob (`BLOB_READ_WRITE_TOKEN`, modo antigo); sem os dois, grava em `.data/` local.
+  - Por que saiu do Blob: o plano Hobby dá 10 mil operações por mês e cada página lia todos os arquivos um a um; o store foi suspenso em 18/12/2026.
+  - Migração dos dados antigos: botão "Trazer dados antigos" em `/admin` (`migrarBlob` → `lib/migrate.ts`). Só grava o que falta; une contas pelo e-mail.
+  - Limitação: não há transações (corrida em ler-modificar-gravar).
 - CSS próprio em `app/globals.css`, mobile-first.
   - No celular (≤ 600px) o menu vira abas fixas embaixo (`components/TabBar.tsx`); Sair e Admin ficam em `/conta`. Alvos de toque ≥ 44px.
   - Tema claro/escuro via `data-theme` no `<html>`, `prefers-color-scheme` e localStorage `theme` (`components/ThemeToggle.tsx`).
@@ -69,7 +72,8 @@ Produção: https://caronas-fundep.vercel.app
 - Cada usuário pode cadastrar no máximo 15 bairros. Nome duplicado (sem diferenciar acento) é recusado.
 
 ## Variáveis de ambiente (Vercel)
-- Obrigatórias: `SESSION_SECRET` e `BLOB_READ_WRITE_TOKEN` (injetado pelo store Blob).
+- Obrigatórias: `SESSION_SECRET` e `DATABASE_URL` (injetada pela integração Neon da Vercel).
+- `BLOB_READ_WRITE_TOKEN` (store Blob antigo): só é necessária para a migração dos dados antigos; pode sair depois.
 - `APP_URL=https://caronas-fundep.vercel.app`
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (projeto "Carona Solidaria" no Google Cloud, cliente "Carona Web", público externo).
   - Retornos cadastrados: `https://caronas-fundep.vercel.app/api/auth/google/callback` e `http://localhost:3000/api/auth/google/callback`.
