@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { cache } from "react";
 import { load } from "./store";
+import { ensureMigrated } from "./migrate";
 import { User } from "./types";
 
 const SECRET = process.env.SESSION_SECRET || (process.env.NODE_ENV === "production" ? "" : "dev-secret-change-me");
@@ -63,6 +64,7 @@ export const currentUser = cache(async (): Promise<User | null> => {
   if (!id || !exp || !sig || parts.length > 4) return null;
   if (!sameSig(sig, sign(sv === "" ? `${id}.${exp}` : `${id}.${exp}.${sv}`))) return null;
   if (Number(exp) < Date.now()) return null;
+  await ensureMigrated();
   const u = await load<User>("users", id);
   if (!u || (u.sv || 0) !== Number(sv || 0)) return null;
   return u;

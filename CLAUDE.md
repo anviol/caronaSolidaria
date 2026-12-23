@@ -12,7 +12,7 @@ Produção: https://caronas-fundep.vercel.app
   - Coleções: `users`, `rides`, `demands`, `apps`, `logs`, `places`.
   - Sem `DATABASE_URL`, usa o Vercel Blob (`BLOB_READ_WRITE_TOKEN`, modo antigo); sem os dois, grava em `.data/` local.
   - Por que saiu do Blob: o plano Hobby dá 10 mil operações por mês e cada página lia todos os arquivos um a um; o store foi suspenso em 18/12/2026.
-  - Migração dos dados antigos: botão "Trazer dados antigos" em `/admin` (`migrarBlob` → `lib/migrate.ts`). Só grava o que falta; une contas pelo e-mail.
+  - Migração dos dados antigos: automática na primeira leitura do banco (`ensureMigrated` em `lib/migrate.ts`, chamada pelos getters de `lib/data.ts` e por `currentUser`), marcada em `meta/migracao-blob`. O botão "Trazer dados antigos" em `/admin` repete a cópia se precisar. Só grava o que falta; une contas pelo e-mail.
   - Limitação: não há transações (corrida em ler-modificar-gravar).
 - CSS próprio em `app/globals.css`, mobile-first.
   - No celular (≤ 600px) o menu vira abas fixas embaixo (`components/TabBar.tsx`); Sair e Admin ficam em `/conta`. Alvos de toque ≥ 44px.
